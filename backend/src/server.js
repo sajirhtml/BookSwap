@@ -1,0 +1,64 @@
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const path = require("path");
+
+const pool = require("./db");
+const { UPLOAD_DIR } = require("./upload");
+const authRoutes = require("./routes/auth");
+const listingRoutes = require("./routes/listings");
+const wishlistRoutes = require("./routes/wishlist");
+
+const app = express();
+
+const defaultOrigins = ["http://localhost:5173", "http://localhost:5174"];
+const configuredOrigins = (process.env.CLIENT_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = configuredOrigins.length ? configuredOrigins : defaultOrigins;
+
+app.use(
+  cors({
+    origin(origin, cb) {
+      // Allow non-browser clients (no Origin header) and configured browser origins.
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error(`CORS blocked for origin: ${origin}`));
+    },
+  })
+);
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Uploaded listing photos are served statically from /uploads/<filename>
+app.use("/uploads", express.static(UPLOAD_DIR));
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ success: true, data: { db: "connected" }, error: null });
+  } catch (err) {
+    res.status(500).json({ success: false, data: null, error: err.message });
+  }
+});
+
+app.use("/api/auth", authRoutes);
+app.use("/api/listings", listingRoutes);
+app.use("/api/wishlist", wishlistRoutes);
+
+app.use((_req, res) => {
+  res.status(404).json({ success: false, data: null, error: "Endpoint not found" });
+});
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  const status = err.status || (err.code === "LIMIT_FILE_SIZE" ? 400 : 500);
+  res.status(status).json({ success: false, data: null, error: err.message || "Server error" });
+});
+
+const PORT = Number(process.env.PORT || 4000);
+app.listen(PORT, () => {
+  console.log(`BookSwap API listening on http://localhost:${PORT}`);
+});
