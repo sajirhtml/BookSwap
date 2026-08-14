@@ -91,7 +91,8 @@ CREATE TABLE transactions (
   FOREIGN KEY (listing_id) REFERENCES listings(listing_id) ON DELETE CASCADE,
   FOREIGN KEY (offer_id) REFERENCES offers(offer_id) ON DELETE CASCADE,
   FOREIGN KEY (buyer_id) REFERENCES users(user_id) ON DELETE CASCADE,
-  FOREIGN KEY (seller_id) REFERENCES users(user_id) ON DELETE CASCADE
+  FOREIGN KEY (seller_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  UNIQUE KEY uniq_transaction_offer (offer_id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------

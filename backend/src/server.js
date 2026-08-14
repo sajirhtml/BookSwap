@@ -9,6 +9,7 @@ const { UPLOAD_DIR } = require("./upload");
 const authRoutes = require("./routes/auth");
 const listingRoutes = require("./routes/listings");
 const wishlistRoutes = require("./routes/wishlist");
+const offerRoutes = require("./routes/offers");
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.get("/api/health", async (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/listings", listingRoutes);
 app.use("/api/wishlist", wishlistRoutes);
+app.use("/api/offers", offerRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ success: false, data: null, error: "Endpoint not found" });

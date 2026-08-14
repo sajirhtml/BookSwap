@@ -195,3 +195,93 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -.01em; }
   .nav-actions .btn { width: 100%; }
   .who { padding-left: 6px; }
 }
+
+/* Week 2: discovery pagination and offers */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 28px 0 8px;
+}
+
+.offer-box {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.offer-box h2 { margin: 0; font-size: 20px; }
+.field textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 15px;
+  background: #fff;
+  font-family: inherit;
+  min-height: 96px;
+  resize: vertical;
+}
+.field textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+.offer-list { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.offer-row,
+.incoming-offer {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.offer-row p,
+.incoming-offer p { margin: 4px 0; }
+.offer-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.offer-status {
+  display: inline-block;
+  text-transform: capitalize;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.offer-status-pending { color: #b45309; }
+.offer-status-accepted { color: #15803d; }
+.offer-status-declined,
+.offer-status-cancelled { color: var(--danger); }
+
+.incoming-section { margin-top: 40px; }
+.incoming-section h2 { margin-bottom: 2px; }
+.incoming-groups { display: flex; flex-direction: column; gap: 18px; margin-top: 16px; }
+.incoming-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.incoming-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.incoming-group-head .status { position: static; }
+.incoming-offer { border: none; border-radius: 0; border-bottom: 1px solid var(--line); }
+.incoming-offer:last-child { border-bottom: none; }
+.empty.compact { padding: 24px 20px; }
+
+@media (max-width: 720px) {
+  .offer-row,
+  .incoming-offer { flex-direction: column; align-items: stretch; }
+  .offer-side { align-items: flex-start; }
+}
