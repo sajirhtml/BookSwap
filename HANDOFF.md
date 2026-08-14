@@ -58,3 +58,58 @@ Environment notes:
 - Frontend entry: [frontend/src/main.jsx](frontend/src/main.jsx#L1)
 - Frontend pages: [frontend/src/pages](frontend/src/pages)
 - Backend routes: [backend/src/routes](backend/src/routes)
+
+
+---
+
+**Sprint 2 — Arafat**
+
+**What I implemented**
+
+* **Browse/Search (FR3)**: Added pagination, minimum/maximum price filtering, and updated keyword search so it also searches by course code.
+
+  * **See**: [backend/src/models/listingsModel.js](backend/src/models/listingsModel.js), [backend/src/controllers/listingsController.js](backend/src/controllers/listingsController.js), [frontend/src/pages/Browse.jsx](frontend/src/pages/Browse.jsx).
+* **Buyer Offers (FR5)**: Buyers can make purchase or swap offers, view their submitted offers, and cancel an offer while it is still pending.
+
+  * **See**: [backend/src/models/offersModel.js](backend/src/models/offersModel.js), [backend/src/controllers/offersController.js](backend/src/controllers/offersController.js), [frontend/src/pages/ListingDetail.jsx](frontend/src/pages/ListingDetail.jsx), [frontend/src/pages/MyOffers.jsx](frontend/src/pages/MyOffers.jsx).
+* **Seller Response (FR6)**: Sellers can view incoming offers for their listings and accept or decline them from the dashboard.
+
+  * **See**: [backend/src/routes/offers.js](backend/src/routes/offers.js), [frontend/src/pages/Dashboard.jsx](frontend/src/pages/Dashboard.jsx).
+* When an offer is accepted, the listing becomes `reserved` and a transaction record is created automatically.
+* Other pending offers on the same listing are automatically declined.
+* Added protection so listings with an accepted offer or transaction cannot be deleted.
+* Added a unique constraint on `transactions.offer_id` so the same offer cannot create more than one transaction.
+
+**SRS mapping — what I covered**
+
+* **FR3** — Pagination, title/author/course-code search, existing condition filtering, and price range filtering.
+* **FR5** — Purchase/swap offer creation and cancellation of pending offers.
+* **FR6** — Seller incoming offers, accept/decline, listing reservation, and transaction creation on acceptance.
+
+**Important notes for Sprint 3**
+
+* The main handoff to Afifa is the transaction record created when an offer is accepted. This can be used for **FR7 transaction history** and later review functionality.
+* Transactions are created directly with `completed` status based on the current database schema.
+* Accepting one offer automatically declines the other pending offers for that listing. This should be considered when implementing **FR10 notifications**.
+* The updated database schema includes the unique constraint on `transactions.offer_id`.
+
+**Known remaining item**
+
+* Category filtering from FR3 is not included because the current Listings table and listing form do not have a `category` field. It requires a change to the Listings module/schema first.
+
+**Testing checklist**
+
+* Check keyword search using a course code and test minimum/maximum price filtering.
+* Create a purchase or swap offer and cancel a pending offer.
+* Accept and decline offers from the seller dashboard.
+* After acceptance, confirm the listing becomes `reserved` and a transaction record is created.
+* Confirm a listing with an accepted offer/transaction cannot be deleted.
+
+**Where to look**
+
+* Offers model: [backend/src/models/offersModel.js](backend/src/models/offersModel.js)
+* Offers controller: [backend/src/controllers/offersController.js](backend/src/controllers/offersController.js)
+* Offers routes: [backend/src/routes/offers.js](backend/src/routes/offers.js)
+* Browse/Search: [frontend/src/pages/Browse.jsx](frontend/src/pages/Browse.jsx)
+* Buyer offers: [frontend/src/pages/ListingDetail.jsx](frontend/src/pages/ListingDetail.jsx), [frontend/src/pages/MyOffers.jsx](frontend/src/pages/MyOffers.jsx)
+* Seller incoming offers: [frontend/src/pages/Dashboard.jsx](frontend/src/pages/Dashboard.jsx)
