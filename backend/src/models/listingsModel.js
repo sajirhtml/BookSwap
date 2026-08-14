@@ -15,13 +15,14 @@ async function attachPhotos(listings) {
   return listings.map((l) => ({ ...l, photos: byListing.get(l.listing_id) || [] }));
 }
 
-async function listActive({ search, course, condition, validConditions }) {
+function buildActiveWhere({ search, course, condition, validConditions, minPrice, maxPrice }) {
   const where = ["l.status = 'active'"];
   const params = [];
 
   if (search) {
-    where.push("(l.title LIKE ? OR l.author LIKE ?)");
-    params.push(`%${search}%`, `%${search}%`);
+    where.push("(l.title LIKE ? OR l.author LIKE ? OR l.course_code LIKE ?)");
+    const pattern = `%${search}%`;
+    params.push(pattern, pattern, pattern);
   }
   if (course) {
     where.push("l.course_code = ?");
@@ -31,17 +32,68 @@ async function listActive({ search, course, condition, validConditions }) {
     where.push("l.`condition` = ?");
     params.push(condition);
   }
+  if (minPrice !== null) {
+    where.push("l.price >= ?");
+    params.push(minPrice);
+  }
+  if (maxPrice !== null) {
+    where.push("l.price <= ?");
+    params.push(maxPrice);
+  }
+
+  return { where, params };
+}
+
+async function listActive({
+  search,
+  course,
+  condition,
+  validConditions,
+  minPrice,
+  maxPrice,
+  page,
+  limit,
+}) {
+  const { where, params } = buildActiveWhere({
+    search,
+    course,
+    condition,
+    validConditions,
+    minPrice,
+    maxPrice,
+  });
+
+  const [countRows] = await pool.query(
+    `SELECT COUNT(*) AS total
+       FROM listings l
+      WHERE ${where.join(" AND ")}`,
+    params
+  );
+
+  const total = Number(countRows[0].total);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const offset = (safePage - 1) * limit;
 
   const [rows] = await pool.query(
     `SELECT l.*, u.name AS seller_name
        FROM listings l
        JOIN users u ON u.user_id = l.seller_id
       WHERE ${where.join(" AND ")}
-      ORDER BY l.created_at DESC`,
-    params
+      ORDER BY l.created_at DESC
+      LIMIT ? OFFSET ?`,
+    [...params, limit, offset]
   );
 
-  return attachPhotos(rows);
+  return {
+    listings: await attachPhotos(rows),
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      total_pages: totalPages,
+    },
+  };
 }
 
 async function listMineBySellerId(sellerId) {
@@ -85,6 +137,17 @@ async function isWishlistedByBuyer({ buyerId, listingId }) {
 async function findOwnerByListingId(listingId) {
   const [rows] = await pool.query("SELECT seller_id FROM listings WHERE listing_id = ?", [listingId]);
   return rows[0] || null;
+}
+
+async function hasAcceptedOfferOrTransaction(listingId) {
+  const [rows] = await pool.query(
+    `SELECT
+       EXISTS(SELECT 1 FROM offers WHERE listing_id = ? AND status = 'accepted') AS has_accepted_offer,
+       EXISTS(SELECT 1 FROM transactions WHERE listing_id = ?) AS has_transaction`,
+    [listingId, listingId]
+  );
+
+  return Boolean(rows[0].has_accepted_offer || rows[0].has_transaction);
 }
 
 async function createListingWithPhotos({ sellerId, values, files }) {
@@ -189,6 +252,7 @@ module.exports = {
   findDetailedById,
   isWishlistedByBuyer,
   findOwnerByListingId,
+  hasAcceptedOfferOrTransaction,
   createListingWithPhotos,
   updateListingWithPhotos,
   updateListingStatus,

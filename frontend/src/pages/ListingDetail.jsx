@@ -11,12 +11,18 @@ export default function ListingDetail() {
   const [listing, setListing] = useState(null);
   const [error, setError] = useState(null);
   const [active, setActive] = useState(0);
+  const [offerType, setOfferType] = useState("purchase");
+  const [offerAmount, setOfferAmount] = useState("");
+  const [swapDescription, setSwapDescription] = useState("");
+  const [offerNotice, setOfferNotice] = useState(null);
+  const [submittingOffer, setSubmittingOffer] = useState(false);
 
   useEffect(() => {
     api(`/listings/${id}`)
       .then((data) => {
         setListing(data);
         setActive(0);
+        setOfferAmount(data.price !== null && data.price !== undefined ? String(data.price) : "");
       })
       .catch((e) => setError(e.message));
   }, [id]);
@@ -34,10 +40,38 @@ export default function ListingDetail() {
     }
   }
 
-  if (error) return <div className="alert">{error}</div>;
+  async function submitOffer(e) {
+    e.preventDefault();
+    if (!user) return navigate("/login");
+
+    setSubmittingOffer(true);
+    setError(null);
+    setOfferNotice(null);
+
+    const body = {
+      listing_id: listing.listing_id,
+      offer_type: offerType,
+    };
+
+    if (offerType === "purchase") body.offer_amount = offerAmount;
+    else body.swap_item_description = swapDescription;
+
+    try {
+      await api("/offers", { method: "POST", body });
+      setOfferNotice("Offer submitted successfully. You can track it from My offers.");
+      if (offerType === "swap") setSwapDescription("");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSubmittingOffer(false);
+    }
+  }
+
+  if (error && !listing) return <div className="alert">{error}</div>;
   if (!listing) return <p className="muted">Loading…</p>;
 
   const photos = listing.photos || [];
+  const canOffer = !listing.is_owner && listing.status === "active";
 
   return (
     <article className="detail">
@@ -87,6 +121,54 @@ export default function ListingDetail() {
           )}
           <Link className="btn btn-ghost" to="/">Back to browse</Link>
         </div>
+
+        {error && <div className="alert">{error}</div>}
+        {offerNotice && <div className="notice">{offerNotice}</div>}
+
+        {canOffer && (
+          <form className="offer-box" onSubmit={submitOffer}>
+            <h2>Make an offer</h2>
+            {!user && <p className="muted small">You will be asked to log in before submitting.</p>}
+
+            <div className="field">
+              <label>Offer type</label>
+              <select value={offerType} onChange={(e) => setOfferType(e.target.value)}>
+                <option value="purchase">Purchase</option>
+                <option value="swap">Swap</option>
+              </select>
+            </div>
+
+            {offerType === "purchase" ? (
+              <div className="field">
+                <label>Offer amount (৳)</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={offerAmount}
+                  onChange={(e) => setOfferAmount(e.target.value)}
+                  placeholder="Enter your offer amount"
+                />
+              </div>
+            ) : (
+              <div className="field">
+                <label>What will you swap?</label>
+                <textarea
+                  maxLength="255"
+                  required
+                  value={swapDescription}
+                  onChange={(e) => setSwapDescription(e.target.value)}
+                  placeholder="Describe the book or resource you want to exchange"
+                />
+              </div>
+            )}
+
+            <button className="btn btn-primary" disabled={submittingOffer}>
+              {submittingOffer ? "Submitting…" : "Submit offer"}
+            </button>
+          </form>
+        )}
       </div>
     </article>
   );

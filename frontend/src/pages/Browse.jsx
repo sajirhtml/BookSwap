@@ -8,31 +8,51 @@ import { Link } from "react-router-dom";
 export default function Browse() {
   const { user } = useAuth();
   const [listings, setListings] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, total_pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [course, setCourse] = useState("");
   const [condition, setCondition] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, course, condition, minPrice, maxPrice]);
 
   useEffect(() => {
     const params = new URLSearchParams();
     if (search.trim()) params.set("search", search.trim());
     if (course.trim()) params.set("course_code", course.trim());
     if (condition) params.set("condition", condition);
+    if (minPrice !== "") params.set("min_price", minPrice);
+    if (maxPrice !== "") params.set("max_price", maxPrice);
+    params.set("page", page);
+    params.set("limit", 6);
 
     let cancelled = false;
     setLoading(true);
+    setError(null);
+
     const t = setTimeout(() => {
       api(`/listings?${params.toString()}`)
-        .then((data) => !cancelled && setListings(data))
+        .then((data) => {
+          if (cancelled) return;
+          setListings(data.listings);
+          setPagination(data.pagination);
+          if (data.pagination.page !== page) setPage(data.pagination.page);
+        })
         .catch((e) => !cancelled && setError(e.message))
         .finally(() => !cancelled && setLoading(false));
     }, 200);
+
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [search, course, condition]);
+  }, [search, course, condition, minPrice, maxPrice, page]);
 
   async function toggleWishlist(listing) {
     if (!user) return;
@@ -60,7 +80,7 @@ export default function Browse() {
 
       <div className="filters">
         <input
-          placeholder="Search title or author…"
+          placeholder="Search title, author or course code…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -75,6 +95,20 @@ export default function Browse() {
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
+        <input
+          type="number"
+          min="0"
+          placeholder="Min price"
+          value={minPrice}
+          onChange={(e) => setMinPrice(e.target.value)}
+        />
+        <input
+          type="number"
+          min="0"
+          placeholder="Max price"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+        />
       </div>
 
       {error && <div className="alert">{error}</div>}
@@ -82,19 +116,40 @@ export default function Browse() {
         <p className="muted">Loading listings…</p>
       ) : listings.length === 0 ? (
         <div className="empty">
-          <h2>No listings yet</h2>
-          <p className="muted">Be the first — <Link to="/sell">post a book</Link>.</p>
+          <h2>No listings found</h2>
+          <p className="muted">Try changing the filters, or <Link to="/sell">post a book</Link>.</p>
         </div>
       ) : (
-        <div className="grid">
-          {listings.map((l) => (
-            <ListingCard
-              key={l.listing_id}
-              listing={l}
-              onToggleWishlist={user && user.user_id !== l.seller_id ? toggleWishlist : undefined}
-            />
-          ))}
-        </div>
+        <>
+          <p className="muted small">{pagination.total} listing{pagination.total === 1 ? "" : "s"} found</p>
+          <div className="grid">
+            {listings.map((l) => (
+              <ListingCard
+                key={l.listing_id}
+                listing={l}
+                onToggleWishlist={user && user.user_id !== l.seller_id ? toggleWishlist : undefined}
+              />
+            ))}
+          </div>
+
+          <div className="pagination">
+            <button
+              className="btn btn-ghost"
+              disabled={pagination.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </button>
+            <span>Page {pagination.page} of {pagination.total_pages}</span>
+            <button
+              className="btn btn-ghost"
+              disabled={pagination.page >= pagination.total_pages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </>
       )}
     </>
   );

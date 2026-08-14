@@ -31,6 +31,7 @@ export default function Navbar() {
             <NavLink to="/" end onClick={() => setOpen(false)}>Browse</NavLink>
             {user && <NavLink to="/dashboard" onClick={() => setOpen(false)}>My listings</NavLink>}
             {user && <NavLink to="/wishlist" onClick={() => setOpen(false)}>Wishlist</NavLink>}
+            {user && <NavLink to="/offers" onClick={() => setOpen(false)}>My offers</NavLink>}
           </nav>
           <div className="nav-actions">
           {user ? (
