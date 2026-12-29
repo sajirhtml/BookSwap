@@ -13,10 +13,12 @@ CREATE TABLE users (
   user_id        INT AUTO_INCREMENT PRIMARY KEY,
   name           VARCHAR(100)     NOT NULL,
   email          VARCHAR(150)     NOT NULL UNIQUE,
-  password_hash  VARCHAR(255)     NOT NULL,
+  firebase_uid   VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'who this is in Firebase',
+  password_hash  VARCHAR(255)     NULL COMMENT 'from before Firebase, no longer used',
   role           ENUM('student','admin') NOT NULL DEFAULT 'student',
   avg_rating     DECIMAL(2,1)     NOT NULL DEFAULT 0.0,
-  created_at     TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at     TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_user_firebase (firebase_uid)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -184,16 +186,17 @@ CREATE TABLE schema_migrations (
   applied_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT INTO schema_migrations (id) VALUES (1), (2);
+INSERT INTO schema_migrations (id) VALUES (1), (2), (3);
 
 -- ------------------------------------------------------------
 -- Seed data
 -- ------------------------------------------------------------
-INSERT INTO users (name, email, password_hash, role) VALUES
-  ('Afifa Tayeaba', 'afifa@example.com', 'placeholder_hash', 'student'),
-  ('Sajir Hamid', 'sajir@example.com', 'placeholder_hash', 'student'),
-  ('Arafat Khan', 'arafat@example.com', 'placeholder_hash', 'student'),
-  ('Admin User', 'admin@example.com', 'placeholder_hash', 'admin');
+-- Sample accounts own the sample books. Nobody can log in as them.
+INSERT INTO users (name, email, role) VALUES
+  ('Afifa Tayeaba', 'afifa@example.com', 'student'),
+  ('Sajir Hamid', 'sajir@example.com', 'student'),
+  ('Arafat Khan', 'arafat@example.com', 'student'),
+  ('Admin User', 'admin@example.com', 'admin');
 
 INSERT INTO listings (seller_id, title, author, course_code, `condition`, price, status) VALUES
   (1, 'Introduction to Algorithms', 'Cormen et al.', 'CSE220', 'good', 800.00, 'active'),

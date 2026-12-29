@@ -1,6 +1,6 @@
 const express = require("express");
 const offersController = require("../controllers/offersController");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, requireVerified } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -11,7 +11,7 @@ router.get("/mine", requireAuth, offersController.mine);
 router.get("/listing/:listingId", requireAuth, offersController.forListing);
 
 // POST /api/offers — FR5 submit purchase or swap offer
-router.post("/", requireAuth, offersController.create);
+router.post("/", requireAuth, requireVerified, offersController.create);
 
 // PATCH /api/offers/:id/cancel — FR5 cancel own pending offer
 router.patch("/:id/cancel", requireAuth, offersController.cancel);

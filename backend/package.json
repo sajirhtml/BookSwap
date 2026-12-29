@@ -8,14 +8,14 @@
     "dev": "node --watch src/server.js",
     "migrate": "node db/migrate.js",
     "fake-gateway": "node dev/fakeGateway.js",
+    "practice-login": "node dev/practiceLogin.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "jsonwebtoken": "^9.0.2",
+    "firebase-admin": "14.7.0",
     "multer": "^1.4.5-lts.1",
     "mysql2": "^3.11.0"
   }

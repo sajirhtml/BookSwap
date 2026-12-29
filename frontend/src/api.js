@@ -1,13 +1,13 @@
+import { auth } from "./firebase";
+
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-const TOKEN_KEY = "bookswap_token";
-
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+// Firebase needs a moment after a page load to remember who is logged in.
+// Without the wait, the first request would go out as a visitor.
+async function getToken() {
+  if (!auth) return null;
+  await auth.authStateReady();
+  return auth.currentUser ? auth.currentUser.getIdToken().catch(() => null) : null;
 }
 
 export function photoUrl(url) {
@@ -18,7 +18,7 @@ export function photoUrl(url) {
 // All responses follow the agreed { success, data, error } contract.
 export async function api(path, { method = "GET", body, formData } = {}) {
   const headers = {};
-  const token = getToken();
+  const token = await getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers["Content-Type"] = "application/json";
 
@@ -46,6 +46,7 @@ export async function api(path, { method = "GET", body, formData } = {}) {
     const err = new Error(json.error || "Something went wrong");
     err.fieldErrors = (json.data && json.data.errors) || {};
     err.status = res.status;
+    err.reason = json.data && json.data.reason;
     throw err;
   }
   return json.data;

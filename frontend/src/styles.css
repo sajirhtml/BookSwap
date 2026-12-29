@@ -141,6 +141,16 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -.01em; }
 .empty { text-align: center; padding: 56px 20px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); margin-top: 18px; }
 .auth-card { max-width: 420px; margin: 40px auto; }
 .auth-card h1 { font-size: 26px; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+.verify-banner { background: #fef3c7; border-bottom: 1px solid #f59e0b; color: #92400e; }
+.verify-banner .container {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding-top: 10px; padding-bottom: 10px;
+}
+.verify-banner p, .verify-banner .card-actions { margin: 0; }
+.verify-message { font-weight: 600; }
 .site-footer { background: transparent; border-top: 1px solid var(--line); color: var(--muted); padding: 40px 0 28px; }
 .site-footer .footer-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 220px; gap: 24px; align-items: start; padding: 8px 0 20px; }
 .site-footer .container { padding-left: 40px; padding-right: 20px; }

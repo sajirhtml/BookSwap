@@ -7,7 +7,11 @@ const { migrate } = require("../db/migrate");
 const OLD_SCHEMA = `
 CREATE DATABASE IF NOT EXISTS bookswap CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE bookswap;
-CREATE TABLE users (user_id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL) ENGINE=InnoDB;
+CREATE TABLE users (
+  user_id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL, role ENUM('student','admin') NOT NULL DEFAULT 'student',
+  avg_rating DECIMAL(2,1) NOT NULL DEFAULT 0.0, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
 CREATE TABLE listings (
   listing_id INT AUTO_INCREMENT PRIMARY KEY, seller_id INT NOT NULL, title VARCHAR(200) NOT NULL,
   status ENUM('active','reserved','sold','withdrawn') NOT NULL DEFAULT 'active',
@@ -29,7 +33,8 @@ CREATE TABLE transactions (
   FOREIGN KEY (buyer_id) REFERENCES users(user_id), FOREIGN KEY (seller_id) REFERENCES users(user_id)
   __UNIQUE__
 ) ENGINE=InnoDB;
-INSERT INTO users (name) VALUES ('Seller'), ('Buyer'), ('Other');
+INSERT INTO users (name, email, password_hash) VALUES
+  ('Seller', 's@old.com', 'hash1'), ('Buyer', 'b@old.com', 'hash2'), ('Other', 'o@old.com', 'hash3');
 INSERT INTO listings (seller_id, title, status, updated_at) VALUES
   (1, 'Reserved book', 'reserved', '2026-09-01 10:00:00'), (1, 'Sold book', 'sold', '2026-09-01 10:00:00'),
   (1, 'Withdrawn book', 'withdrawn', '2026-09-01 10:00:00'), (1, 'Free book', 'active', '2026-09-01 10:00:00');
@@ -76,6 +81,17 @@ for (const unique of [true, false]) {
   });
 }
 
+test("the login update keeps accounts and passwords, and the previous code still works", async (t) => {
+  const { db, drop } = await createTestDatabase("migrate_login", oldSchema({ unique: true }));
+  t.after(drop);
+  await migrate(db, quiet);
+  const [users] = await db.query("SELECT email, password_hash, firebase_uid FROM users ORDER BY user_id");
+  assert.deepEqual(users.map((u) => u.password_hash), ["hash1", "hash2", "hash3"]);
+  assert.ok(users.every((u) => u.firebase_uid === null));
+  await db.query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'x@old.com', 'hash4')");
+  await db.query("INSERT INTO users (name, email, firebase_uid) VALUES ('Y', 'y@new.com', 'uid1')");
+});
+
 test("a book sold twice stops the update before anything changes", async (t) => {
   const { db, drop } = await createTestDatabase("migrate_double", oldSchema({ unique: true }));
   t.after(drop);
@@ -107,7 +123,7 @@ test("a fresh database from the schema file needs no update, and ends up with th
       ...keys.map((k) => `key ${k.Column_name} ${k.Non_unique}`),
     ].sort();
   };
-  for (const table of ["transactions", "payments"]) {
+  for (const table of ["users", "transactions", "payments"]) {
     assert.deepEqual(await describe(old.db, table), await describe(fresh.db, table));
   }
 });

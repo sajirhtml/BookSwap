@@ -1,30 +1,60 @@
-const jwt = require("jsonwebtoken");
+const firebase = require("../services/firebase");
+const authModel = require("../models/authModel");
 
-// Attaches req.user = { user_id, name, email, role } from the Bearer token.
-function requireAuth(req, res, next) {
+const refuse = (res, status, error, reason) =>
+  res.status(status).json({ success: false, data: reason ? { reason } : null, error });
+
+async function identify(req) {
   const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
-  if (!token) {
-    return res.status(401).json({ success: false, data: null, error: "Not logged in" });
-  }
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  return token ? firebase.verify(token) : null;
+}
+
+// Sets req.user = { user_id, name, email, role, email_verified }. Everything but
+// email_verified comes from our own database, never from the login.
+async function loadUser(req) {
+  const user = req.identity && (await authModel.findByUid(req.identity.uid));
+  if (user) req.user = authModel.withVerified(user, req.identity);
+}
+
+// Logged in to Firebase, but maybe not known to BookSwap yet.
+async function requireLogin(req, res, next) {
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET || "dev_secret");
+    req.identity = await identify(req);
+    if (!req.identity) return refuse(res, 401, "Please log in");
     next();
-  } catch {
-    return res.status(401).json({ success: false, data: null, error: "Invalid or expired session" });
+  } catch (err) {
+    next(err);
   }
 }
 
-function optionalAuth(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
-  if (token) {
-    try {
-      req.user = jwt.verify(token, process.env.JWT_SECRET || "dev_secret");
-    } catch {
-    }
+async function loadAccount(req, res, next) {
+  try {
+    await loadUser(req);
+    if (!req.user) return refuse(res, 403, "Finish logging in first", "no_account");
+    next();
+  } catch (err) {
+    next(err);
   }
-  next();
 }
 
-module.exports = { requireAuth, optionalAuth };
+const requireAuth = [requireLogin, loadAccount];
+
+// Use after requireAuth, for anything that deals with other people.
+function requireVerified(req, res, next) {
+  if (req.user.email_verified) return next();
+  refuse(res, 403, "Verify your email first. We sent you a link.", "verify_email");
+}
+
+// Pages anyone can see. A bad or uncheckable login just counts as a visitor.
+async function optionalAuth(req, _res, next) {
+  try {
+    req.identity = await identify(req);
+    await loadUser(req);
+    next();
+  } catch (err) {
+    next(err instanceof firebase.LoginUnavailable ? undefined : err);
+  }
+}
+
+module.exports = { requireLogin, requireAuth, requireVerified, optionalAuth };

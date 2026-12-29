@@ -123,10 +123,23 @@ async function addPayments(conn) {
   );
 }
 
+// Old password hashes stay for now, so the previous version keeps working.
+async function addFirebaseLogin(conn) {
+  if (await hasColumn(conn, "users", "firebase_uid")) return;
+  await conn.query(
+    `ALTER TABLE users
+       ADD COLUMN firebase_uid VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL
+         COMMENT 'who this is in Firebase' AFTER email,
+       MODIFY password_hash VARCHAR(255) NULL COMMENT 'from before Firebase, no longer used',
+       ADD UNIQUE KEY uniq_user_firebase (firebase_uid)`
+  );
+}
+
 // Add new steps to the end, and never renumber old ones.
 const STEPS = [
   { id: 1, name: "deal stages", run: addDealStages },
   { id: 2, name: "payments", run: addPayments },
+  { id: 3, name: "Firebase login", run: addFirebaseLogin },
 ];
 
 async function migrate(conn, log = console.log) {
