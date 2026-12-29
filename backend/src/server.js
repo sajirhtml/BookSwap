@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const multer = require("multer");
 const path = require("path");
 
 const pool = require("./db");
@@ -56,7 +57,8 @@ app.use((_req, res) => {
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   console.error(err);
-  const status = err.status || (err.code === "LIMIT_FILE_SIZE" ? 400 : 500);
+  // MulterError covers upload limits: file too large, too many files, etc.
+  const status = err.status || (err instanceof multer.MulterError ? 400 : 500);
   res.status(status).json({ success: false, data: null, error: err.message || "Server error" });
 });
 

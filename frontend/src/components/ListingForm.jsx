@@ -40,16 +40,13 @@ export default function ListingForm({
   submitting,
   showStatus = false,
 }) {
+  // `initial` and `existingPhotos` are only read on mount, so re-renders never overwrite
+  // what the user typed. Give the form a `key` to load a different listing into it.
   const [values, setValues] = useState({ ...EMPTY, ...(initial || {}) });
   const [keptPhotos, setKeptPhotos] = useState(existingPhotos);
   const [files, setFiles] = useState([]);
   const [touched, setTouched] = useState({});
   const [attempted, setAttempted] = useState(false);
-
-  useEffect(() => {
-    if (initial) setValues((v) => ({ ...v, ...initial }));
-  }, [initial]);
-  useEffect(() => setKeptPhotos(existingPhotos), [existingPhotos]);
 
   const errors = useMemo(() => validate(values), [values]);
   const allErrors = { ...errors, ...serverFieldErrors };

@@ -6,6 +6,10 @@ const {
   parsePhotoUrls,
 } = require("../validators/listingsValidator");
 
+// A book with an accepted offer is already promised to a buyer, so it can't go back on sale.
+const RELIST_BLOCKED =
+  "This book already has an accepted offer, so it can't be made active again. Edit it and choose Reserved or Sold instead.";
+
 function parseNonNegativeNumber(rawValue, fieldName) {
   if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
     return { value: null, error: null };
@@ -144,6 +148,10 @@ async function update(req, res, next) {
       return res.status(400).json({ success: false, data: { errors }, error: "Please fix the highlighted fields" });
     }
 
+    if (values.status === "active" && (await listingsModel.hasAcceptedOfferOrTransaction(req.params.id))) {
+      return res.status(409).json({ success: false, data: null, error: RELIST_BLOCKED });
+    }
+
     const listing = await listingsModel.updateListingWithPhotos({
       listingId: req.params.id,
       values,
@@ -170,6 +178,10 @@ async function updateStatus(req, res, next) {
     }
     if (owned.seller_id !== req.user.user_id) {
       return res.status(403).json({ success: false, data: null, error: "You can only change your own listings" });
+    }
+
+    if (status === "active" && (await listingsModel.hasAcceptedOfferOrTransaction(req.params.id))) {
+      return res.status(409).json({ success: false, data: null, error: RELIST_BLOCKED });
     }
 
     const data = await listingsModel.updateListingStatus({ listingId: req.params.id, status });

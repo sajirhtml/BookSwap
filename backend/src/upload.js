@@ -21,7 +21,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024, files: 6 },
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED.includes(file.mimetype)) {
-      return cb(new Error("Only JPG, PNG, WEBP or GIF images are allowed"));
+      return cb(Object.assign(new Error("Only JPG, PNG, WEBP or GIF images are allowed"), { status: 400 }));
     }
     cb(null, true);
   },
