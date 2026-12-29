@@ -1,5 +1,9 @@
 const pool = require("../db");
 
+// True while a book is promised to a buyer (in progress) or sold (completed).
+const HAS_DEAL = `EXISTS(SELECT 1 FROM transactions t
+                 WHERE t.listing_id = l.listing_id AND t.status <> 'cancelled') AS has_deal`;
+
 async function attachPhotos(listings) {
   if (!listings.length) return listings;
   const ids = listings.map((l) => l.listing_id);
@@ -98,14 +102,14 @@ async function listActive({
 
 async function listMineBySellerId(sellerId) {
   const [rows] = await pool.query(
-    `SELECT l.*, u.name AS seller_name
+    `SELECT l.*, u.name AS seller_name, ${HAS_DEAL}
        FROM listings l
        JOIN users u ON u.user_id = l.seller_id
       WHERE l.seller_id = ?
       ORDER BY l.updated_at DESC`,
     [sellerId]
   );
-  return attachPhotos(rows);
+  return attachPhotos(rows.map((row) => ({ ...row, has_deal: Boolean(row.has_deal) })));
 }
 
 async function getWishlistedIdsForBuyer(buyerId) {
@@ -115,7 +119,7 @@ async function getWishlistedIdsForBuyer(buyerId) {
 
 async function findDetailedById(listingId) {
   const [rows] = await pool.query(
-    `SELECT l.*, u.name AS seller_name, u.avg_rating AS seller_rating
+    `SELECT l.*, u.name AS seller_name, u.avg_rating AS seller_rating, ${HAS_DEAL}
        FROM listings l
        JOIN users u ON u.user_id = l.seller_id
       WHERE l.listing_id = ?`,
@@ -123,7 +127,7 @@ async function findDetailedById(listingId) {
   );
   if (!rows.length) return null;
   const [listing] = await attachPhotos(rows);
-  return listing;
+  return { ...listing, has_deal: Boolean(listing.has_deal) };
 }
 
 async function isWishlistedByBuyer({ buyerId, listingId }) {
@@ -135,10 +139,20 @@ async function isWishlistedByBuyer({ buyerId, listingId }) {
 }
 
 async function findOwnerByListingId(listingId) {
-  const [rows] = await pool.query("SELECT seller_id FROM listings WHERE listing_id = ?", [listingId]);
+  const [rows] = await pool.query("SELECT seller_id, status FROM listings WHERE listing_id = ?", [listingId]);
   return rows[0] || null;
 }
 
+// "in_progress", "completed", or null when the book has no deal (or only cancelled ones).
+async function findLiveDealStatus(listingId) {
+  const [rows] = await pool.query(
+    "SELECT status FROM transactions WHERE listing_id = ? AND status <> 'cancelled' LIMIT 1",
+    [listingId]
+  );
+  return rows.length ? rows[0].status : null;
+}
+
+// Also counts cancelled deals: deleting the listing would erase them from people's history.
 async function hasAcceptedOfferOrTransaction(listingId) {
   const [rows] = await pool.query(
     `SELECT
@@ -252,6 +266,7 @@ module.exports = {
   findDetailedById,
   isWishlistedByBuyer,
   findOwnerByListingId,
+  findLiveDealStatus,
   hasAcceptedOfferOrTransaction,
   createListingWithPhotos,
   updateListingWithPhotos,

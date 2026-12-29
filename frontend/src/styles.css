@@ -253,10 +253,18 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -.01em; }
   border: 1px solid var(--line);
   background: #fff;
 }
-.offer-status-pending { color: #b45309; }
-.offer-status-accepted { color: #15803d; }
+.offer-status-pending,
+.offer-status-in_progress { color: #b45309; }
+.offer-status-accepted,
+.offer-status-completed { color: #15803d; }
 .offer-status-declined,
+.offer-status-problem,
 .offer-status-cancelled { color: var(--danger); }
+
+.deal-status { text-transform: none; }
+.deal-main { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.deal-main .wish-media { flex-shrink: 0; }
+.offer-side .card-actions { justify-content: flex-end; }
 
 .incoming-section { margin-top: 40px; }
 .incoming-section h2 { margin-bottom: 2px; }

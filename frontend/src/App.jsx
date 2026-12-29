@@ -8,6 +8,7 @@ import EditListing from "./pages/EditListing.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
 import MyOffers from "./pages/MyOffers.jsx";
+import Transactions from "./pages/Transactions.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
           <Route path="/wishlist" element={<Protected><Wishlist /></Protected>} />
           <Route path="/offers" element={<Protected><MyOffers /></Protected>} />
+          <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
           <Route path="*" element={<div className="empty"><h2>Page not found</h2></div>} />
         </Routes>
       </main>
@@ -51,6 +53,7 @@ export default function App() {
               <Link to="/sell">Sell</Link>
               <Link to="/wishlist">Wishlist</Link>
               <Link to="/offers">My offers</Link>
+              <Link to="/transactions">Transactions</Link>
               <Link to="/dashboard">Dashboard</Link>
             </nav>
           </div>

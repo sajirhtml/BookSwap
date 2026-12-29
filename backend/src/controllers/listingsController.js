@@ -6,9 +6,16 @@ const {
   parsePhotoUrls,
 } = require("../validators/listingsValidator");
 
-// A book with an accepted offer is already promised to a buyer, so it can't go back on sale.
-const RELIST_BLOCKED =
-  "This book already has an accepted offer, so it can't be made active again. Edit it and choose Reserved or Sold instead.";
+// While a book has a deal, the deal decides its status. Returns why a change is refused, or null.
+async function statusChangeError(listingId, currentStatus, newStatus) {
+  if (!newStatus || newStatus === currentStatus) return null;
+  const deal = await listingsModel.findLiveDealStatus(listingId);
+  if (deal === "in_progress") {
+    return "This book has an accepted offer, so its status can't be changed. Cancel the deal first, on the Transactions page.";
+  }
+  if (deal === "completed") return "This book has been sold, so its status can't be changed.";
+  return null;
+}
 
 function parseNonNegativeNumber(rawValue, fieldName) {
   if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
@@ -148,8 +155,9 @@ async function update(req, res, next) {
       return res.status(400).json({ success: false, data: { errors }, error: "Please fix the highlighted fields" });
     }
 
-    if (values.status === "active" && (await listingsModel.hasAcceptedOfferOrTransaction(req.params.id))) {
-      return res.status(409).json({ success: false, data: null, error: RELIST_BLOCKED });
+    const blocked = await statusChangeError(req.params.id, owned.status, values.status);
+    if (blocked) {
+      return res.status(409).json({ success: false, data: null, error: blocked });
     }
 
     const listing = await listingsModel.updateListingWithPhotos({
@@ -180,8 +188,9 @@ async function updateStatus(req, res, next) {
       return res.status(403).json({ success: false, data: null, error: "You can only change your own listings" });
     }
 
-    if (status === "active" && (await listingsModel.hasAcceptedOfferOrTransaction(req.params.id))) {
-      return res.status(409).json({ success: false, data: null, error: RELIST_BLOCKED });
+    const blocked = await statusChangeError(req.params.id, owned.status, status);
+    if (blocked) {
+      return res.status(409).json({ success: false, data: null, error: blocked });
     }
 
     const data = await listingsModel.updateListingStatus({ listingId: req.params.id, status });

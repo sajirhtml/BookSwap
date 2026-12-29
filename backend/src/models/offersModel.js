@@ -134,10 +134,8 @@ async function respondToOffer({ offerId, sellerId, action }) {
     // The listing row is locked above, so this can't race with another accept.
     if (action === "accept") {
       const [deals] = await conn.query(
-        `SELECT 1 FROM offers WHERE listing_id = ? AND status = 'accepted'
-         UNION
-         SELECT 1 FROM transactions WHERE listing_id = ?`,
-        [offer.listing_id, offer.listing_id]
+        "SELECT 1 FROM transactions WHERE listing_id = ? AND status <> 'cancelled' LIMIT 1",
+        [offer.listing_id]
       );
       if (deals.length) {
         await conn.rollback();
@@ -170,9 +168,9 @@ async function respondToOffer({ offerId, sellerId, action }) {
 
       const [transactionResult] = await conn.query(
         `INSERT INTO transactions
-          (listing_id, offer_id, buyer_id, seller_id, status)
-         VALUES (?, ?, ?, ?, 'completed')`,
-        [offer.listing_id, offer.offer_id, offer.buyer_id, sellerId]
+          (listing_id, offer_id, buyer_id, seller_id, deal_type, amount, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'in_progress')`,
+        [offer.listing_id, offer.offer_id, offer.buyer_id, sellerId, offer.offer_type, offer.offer_amount]
       );
 
       const [transactionRows] = await conn.query(

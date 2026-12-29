@@ -82,7 +82,7 @@ export default function Dashboard() {
   async function respondToOffer(offer, action) {
     try {
       await api(`/offers/${offer.offer_id}/${action}`, { method: "PATCH" });
-      setNotice(action === "accept" ? "Offer accepted and transaction created." : "Offer declined.");
+      setNotice(action === "accept" ? "Offer accepted. Follow the deal on the Transactions page." : "Offer declined.");
       await load();
     } catch (e) {
       setError(e.message);
@@ -132,12 +132,18 @@ export default function Dashboard() {
               actions={
                 <>
                   <Link className="btn btn-ghost" to={`/listings/${l.listing_id}/edit`}>Edit</Link>
-                  {l.status === "withdrawn" ? (
-                    <button className="btn btn-ghost" onClick={() => setStatus(l, "active")}>Relist</button>
+                  {l.has_deal ? (
+                    <Link className="btn btn-ghost" to="/transactions">View deal</Link>
                   ) : (
-                    <button className="btn btn-ghost" onClick={() => setStatus(l, "withdrawn")}>Withdraw</button>
+                    <>
+                      {l.status === "withdrawn" ? (
+                        <button className="btn btn-ghost" onClick={() => setStatus(l, "active")}>Relist</button>
+                      ) : (
+                        <button className="btn btn-ghost" onClick={() => setStatus(l, "withdrawn")}>Withdraw</button>
+                      )}
+                      <button className="btn btn-danger" onClick={() => remove(l)}>Delete</button>
+                    </>
                   )}
-                  <button className="btn btn-danger" onClick={() => remove(l)}>Delete</button>
                 </>
               }
             />

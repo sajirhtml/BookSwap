@@ -25,7 +25,8 @@ A campus marketplace to sell or swap course books, from listing to accepted offe
 | 🔎 **Search** | By title, author or course code, filtered by condition and price, with pagination |
 | ❤️ **Wishlist** | Save books and see whether they're still available |
 | 🤝 **Offers** | Buyers offer to buy or swap; sellers accept or decline |
-| 🛡️ **Consistent state** | Accepting an offer reserves the book, declines the other offers and records the transaction |
+| 🛡️ **Consistent state** | Accepting an offer reserves the book, declines the other offers and starts a deal |
+| 📦 **Transactions** | Follow each deal from hand-over to received, report a problem, or cancel and put the book back on sale |
 
 <img src="docs/detail.jpg" alt="A book's page showing its condition, course, seller and a form to make an offer" width="100%">
 
@@ -57,6 +58,8 @@ flowchart LR
 | `DELETE` | `/api/wishlist/:listingId` | Remove a saved book |
 | `POST` | `/api/offers` | Make a purchase or swap offer |
 | `PATCH` | `/api/offers/:id/accept`, `/decline`, `/cancel` | Respond to or withdraw an offer |
+| `GET` | `/api/transactions` | Your deals, as buyer or seller |
+| `PATCH` | `/api/transactions/:id/handover`, `/receive`, `/problem`, `/cancel` | Move a deal forward or call it off |
 
 ## Run it locally
 
@@ -80,13 +83,26 @@ npm install
 npm run dev               # website on http://localhost:5173
 ```
 
+Already have a BookSwap database from an earlier version? Update it without losing data by running `npm run migrate` in `backend`.
+
+## Tests
+
+With MySQL running:
+
+```bash
+cd backend
+npm test
+```
+
+The tests create their own temporary databases and never touch `bookswap`.
+
 ## Team
 
 | Contributor | Built |
 |---|---|
-| [@sajirhtml](https://github.com/sajirhtml) | Accounts, listings, photo uploads, wishlist, database schema |
+| [@sajirhtml](https://github.com/sajirhtml) | Accounts, listings, photo uploads, wishlist, database schema, transactions |
 | [@VoiD-STX](https://github.com/VoiD-STX) (Arafat Khan) | Search and filters, buyer offers, seller responses |
-| Afifa Tayeaba | Next phase: transaction history, reviews, reports and notifications (not in this repo yet) |
+| Afifa Tayeaba | Next phase: reviews, reports and notifications (not in this repo yet) |
 
 ## Project documents
 
