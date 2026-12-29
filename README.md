@@ -97,7 +97,7 @@ Already have a BookSwap database from an earlier version? Update it without losi
 
 Without Firebase settings you can browse, but nobody can log in. Choose one:
 
-- **Practice login, no account needed:** run `npm run practice-login` in `backend` and leave it open, then copy the settings it prints into the two `.env` files and restart both. Any email works, even a made-up one, and the links it would email are printed there instead. It uses its own database, which starts empty every time.
+- **Practice login, no account needed:** run `npm run practice-login` in `backend` and leave it open, then copy the settings it prints into the two `.env` files and restart both. Any email works, even a made-up one, and the links it would email are printed there instead. It uses its own database, which starts empty every time. Remove those lines from both files before switching to a real project.
 - **Your own Firebase project (free):**
   1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
   2. Under Authentication, turn on **Email/Password** and **Google**, and check that `localhost` is listed in Settings > Authorized domains.

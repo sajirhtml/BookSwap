@@ -25,4 +25,11 @@ async function createAccount({ uid, name, email }) {
   ]);
 }
 
-module.exports = { findByUid, findByEmail, connectAccount, createAccount };
+// The account as the rest of the app sees it. Someone can change the email of
+// their Firebase login, so verifying a different address must not count here.
+const withVerified = (user, identity) => ({
+  ...user,
+  email_verified: identity.emailVerified && identity.email.trim().toLowerCase() === user.email.toLowerCase(),
+});
+
+module.exports = { withVerified, findByUid, findByEmail, connectAccount, createAccount };

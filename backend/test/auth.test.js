@@ -174,3 +174,19 @@ test("while Firebase is down, people aren't told they're logged out, and browsin
   }
   assert.equal((await app.request("GET", "/transactions", { user })).status, 200);
 });
+
+test("verifying a different email doesn't count for the one on the account", async () => {
+  const user = await app.register("switcher", { verified: false });
+  user.identity.email = "somewhere-else@mail.com";
+  user.identity.emailVerified = true;
+
+  const opened = await session(user);
+  assert.equal(opened.data.user_id, user.user_id);
+  assert.equal(opened.data.email_verified, false);
+  assert.equal((await app.request("GET", "/auth/me", { user })).data.email_verified, false);
+  assert.equal((await app.request("POST", "/listings", { user, form: app.listingForm() })).status, 403);
+
+  user.identity.email = user.email.toUpperCase();
+  assert.equal((await session(user)).data.email_verified, true);
+  assert.equal((await app.request("POST", "/listings", { user, form: app.listingForm() })).status, 201);
+});

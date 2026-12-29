@@ -14,7 +14,7 @@ async function identify(req) {
 // email_verified comes from our own database, never from the login.
 async function loadUser(req) {
   const user = req.identity && (await authModel.findByUid(req.identity.uid));
-  if (user) req.user = { ...user, email_verified: req.identity.emailVerified };
+  if (user) req.user = authModel.withVerified(user, req.identity);
 }
 
 // Logged in to Firebase, but maybe not known to BookSwap yet.

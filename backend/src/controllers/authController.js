@@ -20,7 +20,7 @@ async function session(req, res, next) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const user = await authModel.findByUid(uid);
       if (user) {
-        return res.json({ success: true, data: { ...user, email_verified: emailVerified }, error: null });
+        return res.json({ success: true, data: authModel.withVerified(user, req.identity), error: null });
       }
       if (isSample(email)) return refuse(res, 403, "This address belongs to the sample data. Please use another one.");
 
