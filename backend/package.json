@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node db/migrate.js",
+    "fake-gateway": "node dev/fakeGateway.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {

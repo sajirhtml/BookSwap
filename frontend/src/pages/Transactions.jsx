@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, photoUrl } from "../api";
 
 const TABS = [
@@ -8,6 +8,20 @@ const TABS = [
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
 ];
+
+const money = (amount) => `৳${Number(amount).toLocaleString()}`;
+
+const isPaid = (deal) => ["held", "review"].includes(deal.payment_status);
+
+// Shown when the buyer comes back from the payment page.
+const PAYMENT_RESULT = {
+  success: { notice: "Payment received. BookSwap holds the money until you confirm you have the book." },
+  pending: { notice: "Your payment isn't confirmed yet. If you did pay, refresh this page in a minute." },
+  review: { notice: "SSLCommerz marked your payment for review. Don't collect the book until this is sorted out." },
+  refunded: { notice: "This deal didn't need your payment any more, so the money is being sent back to you." },
+  failed: { error: "The payment didn't go through. You can try again." },
+  cancelled: { error: "You left the payment page before paying. You can try again." },
+};
 
 const ACTIONS = {
   handover: {
@@ -31,7 +45,13 @@ const ACTIONS = {
   cancel: {
     label: "Cancel deal",
     style: "btn-danger",
-    confirm: (d) => `Cancel the deal for "${d.listing_title}"? The book goes back on sale.`,
+    confirm: (d) => {
+      const refund = d.role === "buyer" ? "You get" : `${d.buyer_name} gets`;
+      return (
+        `Cancel the deal for "${d.listing_title}"? The book goes back on sale.` +
+        (isPaid(d) ? ` ${refund} ${money(d.amount)} back.` : "")
+      );
+    },
     done: "Deal cancelled. The book is back on sale.",
   },
 };
@@ -51,7 +71,16 @@ function describe(deal) {
   if (deal.status === "cancelled") {
     const byOther = deal.cancelled_by === (selling ? deal.buyer_id : deal.seller_id);
     const who = deal.cancelled_by === null ? "" : ` by ${byOther ? other : "you"}`;
-    return { label: "Cancelled", tone: "cancelled", hint: `Cancelled${who} on ${formatDate(deal.cancelled_at)}.` };
+    const whose = selling ? `${other}'s` : "Your";
+    const refund = {
+      refund_pending: ` ${whose} refund of ${money(deal.amount)} is on its way.`,
+      refunded: ` ${whose} ${money(deal.amount)} was refunded.`,
+    }[deal.payment_status];
+    return {
+      label: { refund_pending: "Refund pending", refunded: "Refunded" }[deal.payment_status] || "Cancelled",
+      tone: deal.payment_status === "refund_pending" ? "in_progress" : "cancelled",
+      hint: `Cancelled${who} on ${formatDate(deal.cancelled_at)}.${refund || ""}`,
+    };
   }
   if (deal.problem_reported_at) {
     return {
@@ -73,6 +102,32 @@ function describe(deal) {
         : `${other} says you have the book. Without a reply, the deal completes on ${formatDate(due)}.`,
     };
   }
+  if (deal.payment_status === "review") {
+    return {
+      label: "Payment under review",
+      tone: "problem",
+      hint: "SSLCommerz marked this payment as risky. Don't exchange the book. Cancelling refunds the buyer.",
+    };
+  }
+  if (deal.payment_status === "held") {
+    return {
+      label: "Paid, ready to hand over",
+      tone: "completed",
+      hint: selling
+        ? `Meet ${other} and hand over the book. You get the money once they confirm.`
+        : `Meet ${other} to collect the book. BookSwap holds your money until you confirm.`,
+    };
+  }
+  // The API only offers hand-over on a purchase once it's paid, or if payments are off.
+  if (deal.deal_type === "purchase" && (deal.actions.includes("pay") || (selling && !deal.actions.includes("handover")))) {
+    return {
+      label: "Waiting for payment",
+      tone: "in_progress",
+      hint: selling
+        ? `Waiting for ${other} to pay. Keep the book until then.`
+        : "Pay here to go ahead. Your money is held until you have the book.",
+    };
+  }
   return {
     label: "Ready to hand over",
     tone: "in_progress",
@@ -80,18 +135,62 @@ function describe(deal) {
   };
 }
 
+function PayForm({ deal, busy, onPay, onClose }) {
+  const [phone, setPhone] = useState("");
+  return (
+    <form
+      className="pay-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onPay(deal, phone);
+      }}
+    >
+      <div className="field">
+        <label htmlFor={`phone-${deal.transaction_id}`}>Mobile number</label>
+        <input
+          id={`phone-${deal.transaction_id}`}
+          type="tel"
+          autoComplete="tel"
+          placeholder="01712345678"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          required
+          autoFocus
+        />
+      </div>
+      <p className="muted small">SSLCommerz asks for this. BookSwap doesn't save it.</p>
+      <div className="card-actions">
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? "Opening…" : "Go to payment"}
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>
+          Not now
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function Transactions() {
-  const [deals, setDeals] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [result] = useState(() => PAYMENT_RESULT[searchParams.get("payment")] || {});
+  const [account, setAccount] = useState(null);
+  const [payingId, setPayingId] = useState(null);
+  const deals = account?.deals || [];
   const [tab, setTab] = useState("all");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
+  const [error, setError] = useState(result.error || null);
+  const [notice, setNotice] = useState(result.notice || null);
 
   async function load() {
-    const data = await api("/transactions");
-    setDeals(data.deals);
+    setAccount(await api("/transactions"));
   }
+
+  // Take the result out of the address, so a refresh doesn't show it again.
+  useEffect(() => {
+    if (searchParams.has("payment")) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     load()
@@ -115,12 +214,47 @@ export default function Transactions() {
     setBusyId(null);
   }
 
+  async function pay(deal, phone) {
+    setBusyId(deal.transaction_id);
+    setError(null);
+    setNotice(null);
+    try {
+      const { url } = await api("/payments/start", {
+        method: "POST",
+        body: { transaction_id: deal.transaction_id, phone },
+      });
+      window.location.assign(url);
+    } catch (e) {
+      setError(e.message);
+      setBusyId(null);
+      // 409: the deal changed, or was already paid from another tab.
+      if (e.status === 409) {
+        setPayingId(null);
+        load().catch(() => {});
+      }
+    }
+  }
+
   const visible = tab === "all" ? deals : deals.filter((d) => d.status === tab);
 
   return (
     <>
       <h1 className="page-title">My transactions</h1>
       <p className="muted">Every deal you've made, as a buyer or a seller.</p>
+
+      {account?.payments.enabled && (
+        <div className="balance">
+          <div>
+            <span className="muted small">On hold for your sales</span>
+            <strong>{money(account.balance.on_hold)}</strong>
+          </div>
+          <div>
+            <span className="muted small">Earned from sales</span>
+            <strong>{money(account.balance.earned)}</strong>
+          </div>
+          {account.payments.test_mode && <span className="test-mode">Test mode, no real money</span>}
+        </div>
+      )}
 
       <div className="tabs">
         {TABS.map((t) => (
@@ -165,7 +299,7 @@ export default function Transactions() {
                     </p>
                     <p>
                       {deal.deal_type === "purchase" ? (
-                        <span className="price">৳{Number(deal.amount).toLocaleString()}</span>
+                        <span className="price">{money(deal.amount)}</span>
                       ) : (
                         `Swap for: ${deal.swap_item_description}`
                       )}
@@ -175,9 +309,20 @@ export default function Transactions() {
                 </div>
                 <div className="offer-side">
                   <span className={`offer-status deal-status offer-status-${state.tone}`}>{state.label}</span>
-                  {deal.actions.length > 0 && (
+                  {payingId === deal.transaction_id && deal.actions.includes("pay") ? (
+                    <PayForm deal={deal} busy={busyId !== null} onPay={pay} onClose={() => setPayingId(null)} />
+                  ) : deal.actions.length > 0 && (
                     <div className="card-actions">
-                      {deal.actions.map((name) => (
+                      {deal.actions.includes("pay") && (
+                        <button
+                          className="btn btn-primary"
+                          disabled={busyId !== null}
+                          onClick={() => setPayingId(deal.transaction_id)}
+                        >
+                          Pay {money(deal.amount)}
+                        </button>
+                      )}
+                      {deal.actions.filter((name) => name !== "pay").map((name) => (
                         <button
                           key={name}
                           className={`btn ${ACTIONS[name].style}`}

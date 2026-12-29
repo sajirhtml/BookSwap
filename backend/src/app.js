@@ -10,6 +10,7 @@ const listingRoutes = require("./routes/listings");
 const wishlistRoutes = require("./routes/wishlist");
 const offerRoutes = require("./routes/offers");
 const transactionRoutes = require("./routes/transactions");
+const payments = require("./routes/payments");
 
 const app = express();
 
@@ -20,6 +21,7 @@ const configuredOrigins = (process.env.CLIENT_ORIGIN || "")
   .filter(Boolean);
 const allowedOrigins = configuredOrigins.length ? configuredOrigins : defaultOrigins;
 
+app.use("/api/payments", payments.gatewayRouter);
 app.use(
   cors({
     origin(origin, cb) {
@@ -49,6 +51,7 @@ app.use("/api/listings", listingRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/offers", offerRoutes);
 app.use("/api/transactions", transactionRoutes);
+app.use("/api/payments", payments.router);
 
 app.use((_req, res) => {
   res.status(404).json({ success: false, data: null, error: "Endpoint not found" });

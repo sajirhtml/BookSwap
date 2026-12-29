@@ -97,8 +97,37 @@ async function addDealStages(conn) {
   }
 }
 
+async function addPayments(conn) {
+  await conn.query(
+    `CREATE TABLE IF NOT EXISTS payments (
+       payment_id       INT AUTO_INCREMENT PRIMARY KEY,
+       transaction_id   INT NOT NULL,
+       tran_id          VARCHAR(30) NOT NULL COMMENT 'our order ID at SSLCommerz',
+       amount           DECIMAL(10,2) NOT NULL,
+       status           ENUM('pending','held','review','released','failed','cancelled','refund_pending','refunded')
+                          NOT NULL DEFAULT 'pending',
+       val_id           VARCHAR(100) NULL,
+       bank_tran_id     VARCHAR(100) NULL,
+       card_type        VARCHAR(100) NULL,
+       refund_trans_id  VARCHAR(30) NULL,
+       refund_ref_id    VARCHAR(100) NULL,
+       created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       checked_at       TIMESTAMP NULL DEFAULT NULL COMMENT 'last time we asked SSLCommerz about it',
+       paid_at          TIMESTAMP NULL DEFAULT NULL,
+       released_at      TIMESTAMP NULL DEFAULT NULL,
+       refunded_at      TIMESTAMP NULL DEFAULT NULL,
+       FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id) ON DELETE CASCADE,
+       UNIQUE KEY uniq_payment_tran (tran_id),
+       UNIQUE KEY uniq_payment_refund (refund_trans_id)
+     ) ENGINE=InnoDB`
+  );
+}
+
 // Add new steps to the end, and never renumber old ones.
-const STEPS = [{ id: 1, name: "deal stages", run: addDealStages }];
+const STEPS = [
+  { id: 1, name: "deal stages", run: addDealStages },
+  { id: 2, name: "payments", run: addPayments },
+];
 
 async function migrate(conn, log = console.log) {
   await conn.query(

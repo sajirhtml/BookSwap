@@ -104,6 +104,31 @@ CREATE TABLE transactions (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
+-- PAYMENTS  -- one row per attempt to pay for a purchase
+-- ------------------------------------------------------------
+CREATE TABLE payments (
+  payment_id       INT AUTO_INCREMENT PRIMARY KEY,
+  transaction_id   INT NOT NULL,
+  tran_id          VARCHAR(30) NOT NULL COMMENT 'our order ID at SSLCommerz',
+  amount           DECIMAL(10,2) NOT NULL,
+  status           ENUM('pending','held','review','released','failed','cancelled','refund_pending','refunded')
+                     NOT NULL DEFAULT 'pending',
+  val_id           VARCHAR(100) NULL,
+  bank_tran_id     VARCHAR(100) NULL,
+  card_type        VARCHAR(100) NULL,
+  refund_trans_id  VARCHAR(30) NULL,
+  refund_ref_id    VARCHAR(100) NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  checked_at       TIMESTAMP NULL DEFAULT NULL COMMENT 'last time we asked SSLCommerz about it',
+  paid_at          TIMESTAMP NULL DEFAULT NULL,
+  released_at      TIMESTAMP NULL DEFAULT NULL,
+  refunded_at      TIMESTAMP NULL DEFAULT NULL,
+  FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id) ON DELETE CASCADE,
+  UNIQUE KEY uniq_payment_tran (tran_id),
+  UNIQUE KEY uniq_payment_refund (refund_trans_id)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
 -- REVIEWS  (FR8)
 -- ------------------------------------------------------------
 CREATE TABLE reviews (
@@ -159,7 +184,7 @@ CREATE TABLE schema_migrations (
   applied_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT INTO schema_migrations (id) VALUES (1);
+INSERT INTO schema_migrations (id) VALUES (1), (2);
 
 -- ------------------------------------------------------------
 -- Seed data

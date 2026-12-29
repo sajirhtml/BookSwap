@@ -88,7 +88,7 @@ test("a book sold twice stops the update before anything changes", async (t) => 
   assert.deepEqual(listings.map((l) => l.status), ["reserved", "sold", "withdrawn", "active"]);
 });
 
-test("a fresh database from the schema file needs no update, and ends up with the same deal columns", async (t) => {
+test("a fresh database from the schema file needs no update, and ends up with the same tables", async (t) => {
   const fresh = await createTestDatabase("migrate_fresh");
   t.after(fresh.drop);
   const old = await createTestDatabase("migrate_compare", oldSchema({ unique: true }));
@@ -99,9 +99,15 @@ test("a fresh database from the schema file needs no update, and ends up with th
   assert.match(applied.join("\n"), /up to date/i);
   await migrate(old.db, quiet);
 
-  const describe = async (db) => {
-    const [columns] = await db.query("SHOW COLUMNS FROM transactions");
-    return columns.map((c) => `${c.Field} ${c.Type} ${c.Null} ${c.Default}`).sort();
+  const describe = async (db, table) => {
+    const [columns] = await db.query(`SHOW COLUMNS FROM ${table}`);
+    const [keys] = await db.query(`SHOW INDEX FROM ${table}`);
+    return [
+      ...columns.map((c) => `${c.Field} ${c.Type} ${c.Null} ${c.Default}`),
+      ...keys.map((k) => `key ${k.Column_name} ${k.Non_unique}`),
+    ].sort();
   };
-  assert.deepEqual(await describe(old.db), await describe(fresh.db));
+  for (const table of ["transactions", "payments"]) {
+    assert.deepEqual(await describe(old.db, table), await describe(fresh.db, table));
+  }
 });
