@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, useLocation, Link } from "react-router-dom";
 import Navbar from "./components/Navbar.jsx";
+import VerifyBanner from "./components/VerifyBanner.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import Browse from "./pages/Browse.jsx";
 import ListingDetail from "./pages/ListingDetail.jsx";
@@ -11,12 +12,34 @@ import MyOffers from "./pages/MyOffers.jsx";
 import Transactions from "./pages/Transactions.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
 
-function Protected({ children }) {
-  const { user, loading } = useAuth();
+function Protected({ children, verified = false }) {
+  const { status, unverified, loading, retry } = useAuth();
   const location = useLocation();
   if (loading) return <div className="container"><p className="muted">Loading…</p></div>;
-  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (status === "guest") return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (status === "offline") {
+    return (
+      <div className="empty">
+        <h2>Can't open your account right now</h2>
+        <p className="muted">You're still logged in. Please try again in a moment.</p>
+        <button className="btn btn-primary" onClick={retry}>Try again</button>
+      </div>
+    );
+  }
+  if (status === "verify" || (verified && unverified)) {
+    return (
+      <div className="empty">
+        <h2>Verify your email first</h2>
+        <p className="muted">
+          {status === "verify"
+            ? "You already have a BookSwap account. It opens as soon as you click the link we sent you."
+            : "Click the link we sent you, then you can list books and make offers."}
+        </p>
+      </div>
+    );
+  }
   return children;
 }
 
@@ -24,13 +47,15 @@ export default function App() {
   return (
     <>
       <Navbar />
+      <VerifyBanner />
       <main className="container">
         <Routes>
           <Route path="/" element={<Browse />} />
           <Route path="/listings/:id" element={<ListingDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/sell" element={<Protected><CreateListing /></Protected>} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/sell" element={<Protected verified><CreateListing /></Protected>} />
           <Route path="/listings/:id/edit" element={<Protected><EditListing /></Protected>} />
           <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
           <Route path="/wishlist" element={<Protected><Wishlist /></Protected>} />

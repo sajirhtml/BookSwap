@@ -6,7 +6,7 @@ import { CONDITION_LABELS, STATUS_LABELS, formatPrice } from "../lib/format";
 
 export default function ListingDetail() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, unverified } = useAuth();
   const navigate = useNavigate();
   const [listing, setListing] = useState(null);
   const [error, setError] = useState(null);
@@ -125,7 +125,10 @@ export default function ListingDetail() {
         {error && <div className="alert">{error}</div>}
         {offerNotice && <div className="notice">{offerNotice}</div>}
 
-        {canOffer && (
+        {canOffer && unverified && (
+          <p className="notice">Verify your email to make an offer. Click the link we sent you.</p>
+        )}
+        {canOffer && !unverified && (
           <form className="offer-box" onSubmit={submitOffer}>
             <h2>Make an offer</h2>
             {!user && <p className="muted small">You will be asked to log in before submitting.</p>}

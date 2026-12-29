@@ -53,6 +53,16 @@ async function startApp(name, { payments = false } = {}) {
   const testDb = await createTestDatabase(name);
   process.env.DB_NAME = testDb.database;
 
+  // Stands in for Firebase, so tests need no account and no internet. Only the
+  // tests can swap it: the real check is covered in firebase.test.js.
+  for (const key of ["FIREBASE_PROJECT_ID", "FIREBASE_AUTH_EMULATOR_HOST"]) delete process.env[key];
+  const identities = new Map();
+  const firebase = require("../src/services/firebase");
+  firebase.verify = async (token) => {
+    if (helpers.loginDown) throw new firebase.LoginUnavailable();
+    return identities.get(token) || null;
+  };
+
   const pool = require("../src/db");
   const { server, url: base } = await listen(require("../src/app"));
 
@@ -83,14 +93,20 @@ async function startApp(name, { payments = false } = {}) {
   }
 
   let counter = 0;
-  async function register(label) {
+
+  // Someone who has logged in to Firebase, but not to BookSwap yet.
+  function identity({ email, name = "", verified = true, uid } = {}) {
     counter += 1;
-    const data = await must(
-      request("POST", "/auth/register", {
-        body: { name: label, email: `${label}${counter}@test.com`, password: "secret1" },
-      })
-    );
-    return { ...data.user, token: data.token };
+    const token = `test-login-${counter}`;
+    const details = { uid: uid || `uid-${counter}`, email, name, emailVerified: verified };
+    identities.set(token, details);
+    return { token, identity: details };
+  }
+
+  async function register(label, { verified = true } = {}) {
+    const login = identity({ email: `${label}${counter + 1}@test.com`, verified });
+    const user = await must(request("POST", "/auth/session", { user: login, body: { name: label } }));
+    return { ...user, ...login };
   }
 
   function listingForm(values) {
@@ -138,9 +154,11 @@ async function startApp(name, { payments = false } = {}) {
     return { seller, buyer, listing, offer, deal };
   }
 
-  return {
+  const helpers = {
+    loginDown: false,
     db: testDb.db,
     request,
+    identity,
     register,
     listingForm,
     createListing,
@@ -159,6 +177,7 @@ async function startApp(name, { payments = false } = {}) {
       await testDb.drop();
     },
   };
+  return helpers;
 }
 
 module.exports = { createTestDatabase, startApp, connect };

@@ -3,7 +3,7 @@ import { useAuth } from "../AuthContext.jsx";
 import { useState } from "react";
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, email, loading, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -35,16 +35,16 @@ export default function Navbar() {
             {user && <NavLink to="/transactions" onClick={() => setOpen(false)}>Transactions</NavLink>}
           </nav>
           <div className="nav-actions">
-          {user ? (
+          {loading ? null : email ? (
             <>
-              <Link className="btn btn-primary" to="/sell" onClick={() => setOpen(false)}>+ New listing</Link>
-              <span className="who">{user.name}</span>
+              {user && <Link className="btn btn-primary" to="/sell" onClick={() => setOpen(false)}>+ New listing</Link>}
+              <span className="who">{user ? user.name : email}</span>
               <button
                 className="btn btn-ghost"
                 onClick={() => {
-                  logout();
                   setOpen(false);
                   navigate("/");
+                  logout();
                 }}
               >
                 Log out

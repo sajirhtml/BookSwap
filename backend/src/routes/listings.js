@@ -1,7 +1,7 @@
 const express = require("express");
 const upload = require("../upload");
 const listingsController = require("../controllers/listingsController");
-const { requireAuth, optionalAuth } = require("../middleware/auth");
+const { requireAuth, requireVerified, optionalAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -15,7 +15,7 @@ router.get("/mine", requireAuth, listingsController.mine);
 router.get("/:id", optionalAuth, listingsController.getById);
 
 // POST /api/listings — FR1.1 + FR1.2 create with photo upload
-router.post("/", requireAuth, upload.array("photos", 6), listingsController.create);
+router.post("/", requireAuth, requireVerified, upload.array("photos", 6), listingsController.create);
 
 // PUT /api/listings/:id — FR2.1 edit own listing
 router.put("/:id", requireAuth, upload.array("photos", 6), listingsController.update);
