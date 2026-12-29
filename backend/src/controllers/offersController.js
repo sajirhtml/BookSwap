@@ -2,6 +2,10 @@ const offersModel = require("../models/offersModel");
 
 const OFFER_TYPES = ["purchase", "swap"];
 
+// The smallest and largest payments SSLCommerz accepts, in taka.
+const MIN_AMOUNT = 10;
+const MAX_AMOUNT = 500000;
+
 async function create(req, res, next) {
   try {
     const listingId = Number(req.body.listing_id);
@@ -33,11 +37,12 @@ async function create(req, res, next) {
 
     if (offerType === "purchase") {
       offerAmount = Number(req.body.offer_amount);
-      if (!Number.isFinite(offerAmount) || offerAmount <= 0) {
-        return res.status(400).json({ success: false, data: null, error: "A positive offer_amount is required for a purchase offer" });
-      }
-      if (offerAmount > 99999999) {
-        return res.status(400).json({ success: false, data: null, error: "offer_amount is too large" });
+      if (!Number.isFinite(offerAmount) || offerAmount < MIN_AMOUNT || offerAmount > MAX_AMOUNT) {
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: `Offer between ৳${MIN_AMOUNT} and ৳${MAX_AMOUNT.toLocaleString("en-US")}`,
+        });
       }
     } else {
       swapItemDescription = String(req.body.swap_item_description || "").trim();

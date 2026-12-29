@@ -86,12 +86,20 @@ CREATE TABLE transactions (
   offer_id        INT NOT NULL,
   buyer_id        INT NOT NULL,
   seller_id       INT NOT NULL,
-  status          ENUM('completed','cancelled') NOT NULL DEFAULT 'completed',
-  completed_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deal_type       ENUM('purchase','swap') NOT NULL,
+  amount          DECIMAL(10,2) NULL COMMENT 'agreed price, NULL for swaps',
+  status          ENUM('in_progress','completed','cancelled') NOT NULL DEFAULT 'in_progress',
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handed_over_at       TIMESTAMP NULL DEFAULT NULL,
+  problem_reported_at  TIMESTAMP NULL DEFAULT NULL,
+  completed_at         TIMESTAMP NULL DEFAULT NULL,
+  cancelled_at         TIMESTAMP NULL DEFAULT NULL,
+  cancelled_by         INT NULL,
   FOREIGN KEY (listing_id) REFERENCES listings(listing_id) ON DELETE CASCADE,
   FOREIGN KEY (offer_id) REFERENCES offers(offer_id) ON DELETE CASCADE,
   FOREIGN KEY (buyer_id) REFERENCES users(user_id) ON DELETE CASCADE,
   FOREIGN KEY (seller_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_transaction_cancelled_by FOREIGN KEY (cancelled_by) REFERENCES users(user_id) ON DELETE SET NULL,
   UNIQUE KEY uniq_transaction_offer (offer_id)
 ) ENGINE=InnoDB;
 
@@ -142,6 +150,16 @@ CREATE TABLE notifications (
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   INDEX idx_notif_user_unread (user_id, is_read)
 ) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- DATABASE UPDATES  -- which steps of db/migrate.js are already included above
+-- ------------------------------------------------------------
+CREATE TABLE schema_migrations (
+  id          INT PRIMARY KEY,
+  applied_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT INTO schema_migrations (id) VALUES (1);
 
 -- ------------------------------------------------------------
 -- Seed data

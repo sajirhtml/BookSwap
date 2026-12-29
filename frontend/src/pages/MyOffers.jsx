@@ -70,6 +70,7 @@ export default function MyOffers() {
                 {offer.status === "pending" && (
                   <button className="btn btn-danger" onClick={() => cancelOffer(offer)}>Cancel</button>
                 )}
+                {offer.status === "accepted" && <Link className="btn btn-ghost" to="/transactions">View deal</Link>}
               </div>
             </article>
           ))}

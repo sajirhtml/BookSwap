@@ -39,6 +39,7 @@ export default function ListingForm({
   serverFieldErrors = {},
   submitting,
   showStatus = false,
+  statusLocked = false,
 }) {
   // `initial` and `existingPhotos` are only read on mount, so re-renders never overwrite
   // what the user typed. Give the form a `key` to load a different listing into it.
@@ -165,12 +166,18 @@ export default function ListingForm({
       {showStatus && (
         <div className="field">
           <label htmlFor="status">Status</label>
-          <select id="status" value={values.status} onChange={(e) => set("status", e.target.value)}>
+          <select
+            id="status"
+            value={values.status}
+            disabled={statusLocked}
+            onChange={(e) => set("status", e.target.value)}
+          >
             <option value="active">Active — visible on browse</option>
             <option value="reserved">Reserved</option>
             <option value="sold">Sold</option>
             <option value="withdrawn">Withdrawn — hidden from buyers</option>
           </select>
+          {statusLocked && <p className="muted small">Set by this book's deal. See the Transactions page.</p>}
         </div>
       )}
 

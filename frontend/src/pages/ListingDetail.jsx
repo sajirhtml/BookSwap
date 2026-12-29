@@ -143,7 +143,8 @@ export default function ListingDetail() {
                 <label>Offer amount (৳)</label>
                 <input
                   type="number"
-                  min="0.01"
+                  min="10"
+                  max="500000"
                   step="0.01"
                   required
                   value={offerAmount}

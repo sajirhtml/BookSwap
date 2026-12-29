@@ -53,6 +53,7 @@ export default function EditListing() {
         }}
         existingPhotos={listing.photos || []}
         showStatus
+        statusLocked={listing.has_deal}
         onSubmit={handleSubmit}
         serverError={error}
         serverFieldErrors={fieldErrors}
