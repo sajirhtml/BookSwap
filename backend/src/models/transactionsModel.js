@@ -140,7 +140,7 @@ async function applyAction({ transactionId, userId, action }) {
     }
 
     // Read after the lock, so a payment saved a moment ago is never missed.
-    const deal = { ...rows[0], payment_status: await paymentsModel.lockedStatus(conn, transactionId) };
+    const deal = { ...rows[0], payment_status: await paymentsModel.statusForLockedDeal(conn, transactionId) };
     if (!allowedActions(deal, userId).includes(action)) {
       await conn.rollback();
       return { outcome: "not_allowed", status: deal.status, payment_status: deal.payment_status };

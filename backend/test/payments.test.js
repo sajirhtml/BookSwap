@@ -387,3 +387,16 @@ test("two people opening a cancelled deal at once ask for one refund", async () 
   assert.equal([...app.gateway.refunds.values()].filter((r) => r.bank_tran_id === fields.bank_tran_id).length, 1);
   assert.equal((await only(buyer)).payment_status, "refunded");
 });
+
+test("buyers of different books can start paying at the same moment", async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const setups = [];
+    for (let i = 0; i < 6; i += 1) setups.push(await app.startDeal());
+    const started = await Promise.all(setups.map(({ deal, buyer }) => start(deal, buyer)));
+    assert.deepEqual(started.map((res) => res.error), Array(6).fill(null));
+    await Promise.all(
+      started.map((res) => app.gatewayPost("return/success", app.gateway.finish(tranIdOf(res))))
+    );
+    for (const { buyer } of setups) assert.equal((await only(buyer)).payment_status, "held");
+  }
+});

@@ -198,6 +198,18 @@ export default function Transactions() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Pressing Back on the payment page can bring this page back exactly as it was
+  // left, still "Opening…". Wake it up and get the latest.
+  useEffect(() => {
+    function onShow(event) {
+      if (!event.persisted) return;
+      setBusyId(null);
+      load().catch((e) => setError(e.message));
+    }
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   async function perform(deal, name) {
     if (!window.confirm(ACTIONS[name].confirm(deal))) return;
     setBusyId(deal.transaction_id);

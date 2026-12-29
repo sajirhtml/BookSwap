@@ -19,10 +19,14 @@ const REFUND_SQL =
 const tookMoney = (payment) => !["pending", "failed", "cancelled"].includes(payment.status);
 
 // The functions taking `conn` are steps of a bigger change, and expect the
-// deal's row in `transactions` to be locked already.
+// deal's row in `transactions` to be locked already. That lock is enough, as
+// long as it is the first thing the change does: later reads then see the
+// latest payments. Don't lock the payments too. For a deal without any, MySQL
+// locks the gap where they would go, and buyers of other books get in each
+// other's way.
 
-async function lockedStatus(conn, transactionId) {
-  const [rows] = await conn.query(`${DEAL_PAYMENT_STATUS} FOR UPDATE`, [transactionId]);
+async function statusForLockedDeal(conn, transactionId) {
+  const [rows] = await conn.query(DEAL_PAYMENT_STATUS, [transactionId]);
   return rows.length ? rows[0].status : null;
 }
 
@@ -62,7 +66,7 @@ async function recordPaid(payment, confirmed) {
     const [[deal]] = await conn.query("SELECT * FROM transactions WHERE transaction_id = ? FOR UPDATE", [
       payment.transaction_id,
     ]);
-    const [attempts] = await conn.query("SELECT * FROM payments WHERE transaction_id = ? FOR UPDATE", [
+    const [attempts] = await conn.query("SELECT * FROM payments WHERE transaction_id = ?", [
       payment.transaction_id,
     ]);
     const current = attempts.find((p) => p.payment_id === payment.payment_id);
@@ -174,7 +178,7 @@ async function balanceFor(sellerId) {
 module.exports = {
   DEAL_PAYMENT_STATUS,
   tookMoney,
-  lockedStatus,
+  statusForLockedDeal,
   createAttempt,
   release,
   refundLater,

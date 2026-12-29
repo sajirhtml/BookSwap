@@ -94,7 +94,7 @@ Already have a BookSwap database from an earlier version? Update it without losi
 
 Without SSLCommerz settings, payments are off and purchases skip that step. To turn them on, choose one:
 
-- **Fake gateway, no account needed:** run `npm run fake-gateway` in `backend`, then copy the three settings it prints into `backend/.env` and restart the API.
+- **Fake gateway, no account needed:** run `npm run fake-gateway` in `backend`, then copy the three settings it prints into `backend/.env` and restart the API. It forgets its payments when it stops, so refunds for earlier ones stay pending.
 - **SSLCommerz sandbox:** [register a free sandbox store](https://developer.sslcommerz.com/register), then put its ID and password in `backend/.env`.
 
 SSLCommerz can't send payment notices to `localhost`. Payments are still confirmed when the buyer returns, or when either person next opens their deals.
