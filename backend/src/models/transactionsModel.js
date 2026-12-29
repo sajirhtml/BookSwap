@@ -1,4 +1,6 @@
 const pool = require("../db");
+const paymentsModel = require("./paymentsModel");
+const { isConfigured: paymentsOn } = require("../services/sslcommerz");
 
 // Once the seller hands the book over, the deal completes by itself after this
 // many days unless the buyer reports a problem.
@@ -10,6 +12,7 @@ const SELECT_DEAL = `
          (SELECT p.photo_url FROM listing_photos p
            WHERE p.listing_id = t.listing_id ORDER BY p.photo_id LIMIT 1) AS photo_url,
          o.swap_item_description,
+         (${paymentsModel.DEAL_PAYMENT_STATUS.replace("?", "t.transaction_id")}) AS payment_status,
          buyer.name AS buyer_name,
          seller.name AS seller_name
     FROM transactions t
@@ -22,13 +25,17 @@ const SELECT_DEAL = `
 // for each action listed here, and the API refuses everything else.
 function allowedActions(deal, userId) {
   if (deal.status !== "in_progress") return [];
+  const selling = userId === deal.seller_id;
 
-  if (userId === deal.seller_id) {
-    if (!deal.handed_over_at) return ["handover", "cancel"];
-    return deal.problem_reported_at ? ["cancel"] : [];
+  if (!deal.handed_over_at) {
+    // A payment SSLCommerz calls risky is held, but the book must not change hands.
+    if (deal.payment_status === "review") return ["cancel"];
+    const unpaid = deal.deal_type === "purchase" && deal.payment_status !== "held" && paymentsOn();
+    if (selling) return unpaid ? ["cancel"] : ["handover", "cancel"];
+    return unpaid ? ["pay", "cancel"] : ["cancel"];
   }
 
-  if (!deal.handed_over_at) return ["cancel"];
+  if (selling) return deal.problem_reported_at ? ["cancel"] : [];
   return deal.problem_reported_at ? ["receive"] : ["receive", "problem"];
 }
 
@@ -45,9 +52,12 @@ async function completeOverdueDeals(userId) {
   await pool.query(
     `UPDATE transactions t
        JOIN listings l ON l.listing_id = t.listing_id
+       LEFT JOIN payments p ON p.transaction_id = t.transaction_id AND p.status = 'held'
         SET t.status = 'completed',
             t.completed_at = t.handed_over_at + INTERVAL ? DAY,
-            l.status = 'sold'
+            l.status = 'sold',
+            p.status = 'released',
+            p.released_at = NOW()
       WHERE (t.buyer_id = ? OR t.seller_id = ?)
         AND t.status = 'in_progress'
         AND t.problem_reported_at IS NULL
@@ -67,7 +77,18 @@ async function listForUser(userId) {
   return rows.map((deal) => present(deal, userId));
 }
 
+async function findForUser(transactionId, userId) {
+  const [rows] = await pool.query(
+    `${SELECT_DEAL} WHERE t.transaction_id = ? AND (t.buyer_id = ? OR t.seller_id = ?)`,
+    [transactionId, userId, userId]
+  );
+  return rows.length ? present(rows[0], userId) : null;
+}
+
 const APPLY = {
+  // Only saves the attempt. The money moves on SSLCommerz's own page.
+  pay: (conn, deal) => paymentsModel.createAttempt(conn, deal),
+
   async handover(conn, deal) {
     await conn.query("UPDATE transactions SET handed_over_at = NOW() WHERE transaction_id = ?", [deal.transaction_id]);
   },
@@ -83,6 +104,7 @@ const APPLY = {
       deal.transaction_id,
     ]);
     await conn.query("UPDATE listings SET status = 'sold' WHERE listing_id = ?", [deal.listing_id]);
+    await paymentsModel.release(conn, deal.transaction_id);
   },
 
   async cancel(conn, deal, userId) {
@@ -92,6 +114,7 @@ const APPLY = {
     );
     await conn.query("UPDATE offers SET status = 'cancelled' WHERE offer_id = ?", [deal.offer_id]);
     await conn.query("UPDATE listings SET status = 'active' WHERE listing_id = ?", [deal.listing_id]);
+    await paymentsModel.refundLater(conn, deal.transaction_id);
   },
 };
 
@@ -116,17 +139,18 @@ async function applyAction({ transactionId, userId, action }) {
       return { outcome: "not_found" };
     }
 
-    const deal = rows[0];
+    // Read after the lock, so a payment saved a moment ago is never missed.
+    const deal = { ...rows[0], payment_status: await paymentsModel.statusForLockedDeal(conn, transactionId) };
     if (!allowedActions(deal, userId).includes(action)) {
       await conn.rollback();
-      return { outcome: "not_allowed", status: deal.status };
+      return { outcome: "not_allowed", status: deal.status, payment_status: deal.payment_status };
     }
 
-    await APPLY[action](conn, deal, userId);
+    const extra = await APPLY[action](conn, deal, userId);
     const [updated] = await conn.query(`${SELECT_DEAL} WHERE t.transaction_id = ?`, [transactionId]);
     await conn.commit();
 
-    return { outcome: "ok", deal: present(updated[0], userId) };
+    return { outcome: "ok", deal: present(updated[0], userId), extra };
   } catch (err) {
     await conn.rollback().catch(() => {});
     throw err;
@@ -137,5 +161,6 @@ async function applyAction({ transactionId, userId, action }) {
 
 module.exports = {
   listForUser,
+  findForUser,
   applyAction,
 };

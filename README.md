@@ -27,6 +27,7 @@ A campus marketplace to sell or swap course books, from listing to accepted offe
 | 🤝 **Offers** | Buyers offer to buy or swap; sellers accept or decline |
 | 🛡️ **Consistent state** | Accepting an offer reserves the book, declines the other offers and starts a deal |
 | 📦 **Transactions** | Follow each deal from hand-over to received, report a problem, or cancel and put the book back on sale |
+| 💳 **Payments** | Pay through SSLCommerz. The money is held until the buyer has the book, and refunded if the deal is cancelled |
 
 <img src="docs/detail.jpg" alt="A book's page showing its condition, course, seller and a form to make an offer" width="100%">
 
@@ -39,11 +40,13 @@ flowchart LR
     C --> D[Models]
     D --> E[(MySQL)]
     B --> F[Photo uploads]
+    C -->|start, confirm, refund| G[SSLCommerz]
 ```
 
 - The backend is split into routes, controllers and models.
 - Every endpoint answers in the same `{ success, data, error }` shape.
-- The [database schema](backend/db/bookswap_schema.sql) covers users, listings, photos, wishlists, offers and transactions.
+- The [database schema](backend/db/bookswap_schema.sql) covers users, listings, photos, wishlists, offers, transactions and payments.
+- A payment only counts once SSLCommerz itself confirms the order, amount and currency. What the browser says is never trusted.
 
 ## API at a glance
 
@@ -60,6 +63,8 @@ flowchart LR
 | `PATCH` | `/api/offers/:id/accept`, `/decline`, `/cancel` | Respond to or withdraw an offer |
 | `GET` | `/api/transactions` | Your deals, as buyer or seller |
 | `PATCH` | `/api/transactions/:id/handover`, `/receive`, `/problem`, `/cancel` | Move a deal forward or call it off |
+| `POST` | `/api/payments/start` | Open a payment page for your deal |
+| `POST` | `/api/payments/ipn` | Payment notice from SSLCommerz |
 
 ## Run it locally
 
@@ -85,6 +90,15 @@ npm run dev               # website on http://localhost:5173
 
 Already have a BookSwap database from an earlier version? Update it without losing data by running `npm run migrate` in `backend`.
 
+### Payments
+
+Without SSLCommerz settings, payments are off and purchases skip that step. To turn them on, choose one:
+
+- **Fake gateway, no account needed:** run `npm run fake-gateway` in `backend`, then copy the three settings it prints into `backend/.env` and restart the API. It forgets its payments when it stops, so refunds for earlier ones stay pending.
+- **SSLCommerz sandbox:** [register a free sandbox store](https://developer.sslcommerz.com/register), then put its ID and password in `backend/.env`.
+
+SSLCommerz can't send payment notices to `localhost`. Payments are still confirmed when the buyer returns, or when either person next opens their deals.
+
 ## Tests
 
 With MySQL running:
@@ -94,7 +108,7 @@ cd backend
 npm test
 ```
 
-The tests create their own temporary databases and never touch `bookswap`.
+The tests create their own temporary databases and never touch `bookswap`. Payments are tested against the fake gateway.
 
 ## Team
 

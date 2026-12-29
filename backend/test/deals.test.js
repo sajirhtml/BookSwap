@@ -223,3 +223,14 @@ test("when both people click at the same moment, only one wins", async () => {
     assert.equal(listed.status, after.status === "cancelled" ? "active" : "reserved");
   }
 });
+
+test("without SSLCommerz settings, payments are off and purchases skip that step", async () => {
+  const { seller, buyer, deal } = await app.startDeal();
+  assert.equal((await app.request("GET", "/transactions", { user: buyer })).data.payments.enabled, false);
+  assert.deepEqual((await app.getDeals(seller))[0].actions, ["handover", "cancel"]);
+  const res = await app.request("POST", "/payments/start", {
+    user: buyer,
+    body: { transaction_id: deal.transaction_id, phone: "01712345678" },
+  });
+  assert.equal(res.status, 503);
+});

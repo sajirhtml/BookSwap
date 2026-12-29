@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const mysql = require("mysql2/promise");
+const { createFakeGateway } = require("../dev/fakeGateway");
 
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
@@ -35,15 +36,36 @@ async function createTestDatabase(name, sql = fs.readFileSync(SCHEMA, "utf8")) {
   };
 }
 
-// Starts the real API on a free port against a throwaway database.
-async function startApp(name) {
+const listen = async (app) => {
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  return { server, url: `http://127.0.0.1:${server.address().port}` };
+};
+
+const close = (server) => {
+  server.closeAllConnections();
+  return new Promise((resolve) => server.close(resolve));
+};
+
+// Starts the real API on a free port against a throwaway database. Payments are
+// off unless a test asks for them, and then only ever use the fake gateway.
+async function startApp(name, { payments = false } = {}) {
   const testDb = await createTestDatabase(name);
   process.env.DB_NAME = testDb.database;
 
   const pool = require("../src/db");
-  const server = require("../src/app").listen(0);
-  await new Promise((resolve) => server.once("listening", resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const { server, url: base } = await listen(require("../src/app"));
+
+  for (const key of ["SSLCZ_STORE_ID", "SSLCZ_STORE_PASSWORD", "SSLCZ_BASE_URL"]) delete process.env[key];
+  const gateway = payments ? createFakeGateway() : null;
+  const gatewayServer = payments ? await listen(gateway.app) : null;
+  if (payments) {
+    process.env.SSLCZ_STORE_ID = gateway.storeId;
+    process.env.SSLCZ_STORE_PASSWORD = gateway.storePassword;
+    process.env.SSLCZ_BASE_URL = gatewayServer.url;
+    process.env.PUBLIC_API_URL = base;
+    process.env.PUBLIC_WEB_URL = "http://web.test";
+  }
 
   async function request(method, url, { user, body, form } = {}) {
     const headers = {};
@@ -92,7 +114,20 @@ async function startApp(name) {
   const act = (deal, action, user) =>
     request("PATCH", `/transactions/${deal.transaction_id}/${action}`, { user });
 
-  // A listing with an accepted offer, ready to hand over.
+  const getAccount = (user) => must(request("GET", "/transactions", { user }));
+
+  // What SSLCommerz does to the API: a form sent from another website.
+  async function gatewayPost(url, fields) {
+    const res = await fetch(`${base}/api/payments/${url}`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { Origin: "https://sandbox.sslcommerz.com" },
+      body: new URLSearchParams(fields),
+    });
+    return { status: res.status, location: res.headers.get("location") };
+  }
+
+  // A listing with an accepted offer.
   async function startDeal(offerBody) {
     const seller = await register("seller");
     const buyer = await register("buyer");
@@ -114,9 +149,12 @@ async function startApp(name) {
     getListing,
     act,
     startDeal,
+    getAccount,
+    gatewayPost,
+    gateway,
     async stop() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
+      await close(server);
+      if (gatewayServer) await close(gatewayServer.server);
       await pool.end();
       await testDb.drop();
     },
