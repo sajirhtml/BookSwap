@@ -131,6 +131,20 @@ async function respondToOffer({ offerId, sellerId, action }) {
       return { outcome: "listing_unavailable", listing_status: offer.listing_status };
     }
 
+    // The listing row is locked above, so this can't race with another accept.
+    if (action === "accept") {
+      const [deals] = await conn.query(
+        `SELECT 1 FROM offers WHERE listing_id = ? AND status = 'accepted'
+         UNION
+         SELECT 1 FROM transactions WHERE listing_id = ?`,
+        [offer.listing_id, offer.listing_id]
+      );
+      if (deals.length) {
+        await conn.rollback();
+        return { outcome: "already_accepted" };
+      }
+    }
+
     const newStatus = action === "accept" ? "accepted" : "declined";
 
     await conn.query(

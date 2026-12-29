@@ -41,6 +41,7 @@ export default function EditListing() {
     <>
       <h1 className="page-title">Edit listing</h1>
       <ListingForm
+        key={listing.listing_id}
         initial={{
           title: listing.title || "",
           author: listing.author || "",

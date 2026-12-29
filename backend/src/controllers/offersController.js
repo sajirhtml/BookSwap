@@ -167,6 +167,9 @@ async function respond(req, res, next, action) {
     if (result.outcome === "not_pending") {
       return res.status(409).json({ success: false, data: null, error: "The offer is no longer pending" });
     }
+    if (result.outcome === "already_accepted") {
+      return res.status(409).json({ success: false, data: null, error: "You already accepted an offer for this book" });
+    }
     if (result.outcome === "listing_unavailable") {
       return res.status(409).json({ success: false, data: null, error: "This listing is no longer active" });
     }
